@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Майстер Множення</title>
+    <!-- Telegram Web App SDK -->
+    <script src="https://telegram.org"></script>
+    <!-- AdsGram SDK -->
+    <script src="https://adsgram.ai"></script>
+    <style>
+        :root {
+            --bg: #12151e;
+            --card: #1e2330;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        /* Верхня панель */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card);
+            padding: 12px 16px;
+            border-radius: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 18px;
+        }
+
+        .hearts {
+            color: var(--danger);
+        }
+
+        .score {
+            color: #fbbf24;
+        }
+
+        .menu-btn {
+            background: #2d3548;
+            color: var(--text);
+            border: none;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* Екрани */
+        .screen {
+            display: none;
+            flex-direction: column;
+            flex: 1;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* Меню вибору рівня */
+        h1 {
+            font-size: 26px;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            margin-bottom: 24px;
+            font-size: 15px;
+        }
+
+        .levels-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            max-width: 360px;
+        }
+
+        .level-card {
+            background: var(--card);
+            border: 2px solid transparent;
+            padding: 16px;
+            border-radius: 16px;
+            text-align: left;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .level-card:active {
+            transform: scale(0.98);
+        }
+
+        .level-card.selected {
+            border-color: var(--accent);
+            background: #232b3e;
+        }
+
+        .level-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .level-desc {
+            font-size: 13px;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .level-points {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--accent);
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        /* Ігрове поле */
+        .game-area {
+            width: 100%;
+            max-width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .badge-level {
+            align-self: center;
+            background: #2d3548;
+            color: var(--muted);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .task-card {
+            background: var(--card);
+            padding: 36px 20px;
+            border-radius: 24px;
+            font-size: 42px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+            position: relative;
+        }
+
+        /* Таймер блокування */
+        .penalty-box {
+            display: none;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--danger);
+            color: #fca5a5;
+            padding: 16px;
+            border-radius: 16px;
+            font-weight: 700;
+            font-size: 18px;
+            animation: pulse 1s infinite;
+        }
+
+        .penalty-box.visible {
+            display: block;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Варіанти відповідей (5 кнопок) */
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .option-btn {
+            background: var(--card);
+            color: var(--text);
+            border: 2px solid #2d3548;
+            padding: 18px;
+            border-radius: 16px;
+            font-size: 22px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+
+        /* Остання 5-та кнопка на всю ширину для симетрії */
+        .option-btn:nth-child(5) {
+            grid-column: span 2;
+        }
+
+        .option-btn:active:not(:disabled) {
+            transform: scale(0.96);
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .option-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .option-btn.wrong {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: white;
+        }
+
+        .option-btn.correct {
+            background: var(--success);
+            border-color: var(--success);
+            color: white;
+        }
+
+        /* Кнопка реклами / поповнення життів */
+        .ad-btn {
+            background: linear-gradient(135deg, #ec4899, #ef4444);
+            color: white;
+            border: none;
+            padding: 16px 24px;
+            border-radius: 16px;
+            font-size: 17px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            max-width: 360px;
+            margin-top: 12px;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .ad-btn:active {
+            transform: scale(0.97);
+        }
+
+        .small-ad-btn {
+            background: #2d3548;
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        /* Модальне вікно кінця життів */
+        .gameover-card {
+            background: var(--card);
+            padding: 28px 20px;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 360px;
+        }
+        /* Блок звання та нагороди */
+        .rank-banner {
+            background: linear-gradient(135deg, #1e293b, #283548);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            border-radius: 16px;
+            padding: 14px 16px;
+            width: 100%;
+            max-width: 360px;
+            margin-bottom: 18px;
+            text-align: left;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+        }
+
+        .rank-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .rank-name {
+            font-size: 16px;
+            font-weight: 800;
+            color: #fbbf24;
+        }
+
+        .rank-next {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: #12151e;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        /* Бейдж нагороди поруч із рівнем у грі */
+        .game-top-bar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .rank-pill {
+            background: rgba(251, 191, 36, 0.15);
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            color: #fbbf24;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .ad-btn:disabled, .small-ad-btn:disabled {
+            background: #2d3548;
+            color: var(--muted);
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: 0.7;
+            transform: none;
+        }
+
+    </style>
+</head>
+<body>
+    <!-- Верхня панель -->
+    <div class="header">
+        <div class="stat-box hearts">
+            ❤️ <span id="heartsDisplay">5</span>
+        </div>
+        <div class="stat-box score">
+            ⭐ <span id="scoreDisplay">0</span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <button class="menu-btn" id="soundBtn" onclick="toggleSound()">🔊</button>
+            <button class="menu-btn" onclick="openMenu()">☰ Рівні</button>
+        </div>
+    </div>
+
+
+    <!-- ЕКРАН 1: Меню вибору складності -->
+    <div id="menuScreen" class="screen active">
+        <h1>Обери складність</h1>
+        <p class="subtitle">Тренуй усний рахунок та збирай бали</p>
+        <!-- Блок поточного звання та прогресу -->
+        <div class="rank-banner">
+            <div class="rank-top">
+                <span class="rank-name" id="menuRankName">🌱 Новачок</span>
+                <span class="rank-next" id="menuRankNext">До «Початківець»: 100 ⭐</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="rankProgressFill"></div>
+            </div>
+        </div>
+
+
+        <div class="levels-grid">
+            <div class="level-card" onclick="selectLevel('easy')">
+                <div>
+                    <div class="level-title">🟢 Легкий</div>
+                    <div class="level-desc">Множення чисел до 10</div>
+                </div>
+                <div class="level-points">+10 балів</div>
+            </div>
+
+            <div class="level-card" onclick="selectLevel('medium')">
+                <div>
+                    <div class="level-title">🟡 Середній</div>
+                    <div class="level-desc">Множення від 10 до 20</div>
+                </div>
+                <div class="level-points">+25 балів</div>
+            </div>
+
+            <div class="level-card" onclick="selectLevel('hard')">
+                <div>
+                    <div class="level-title">🟠 Складний</div>
+                    <div class="level-desc">Множення чисел до 100</div>
+                </div>
+                <div class="level-points">+50 балів</div>
+            </div>
+
+            <div class="level-card" onclick="selectLevel('pro')">
+                <div>
+                    <div class="level-title">🔴 Профі</div>
+                    <div class="level-desc">Множення чисел до 1000</div>
+                </div>
+                <div class="level-points">+100 балів</div>
+            </div>
+        </div>
+
+        <button class="ad-btn ad-reward-btn" onclick="watchAdForHearts()">
+            🎬 +5 сердечок за рекламу
+        </button>
+    </div>
+
+<!-- ЕКРАН 2: Гра -->
+    <div id="gameScreen" class="screen">
+        <div class="game-area">
+            <div class="game-top-bar">
+                <div class="badge-level" id="currentLevelBadge">Рівень: Легкий</div>
+                <div class="rank-pill" id="gameRankBadge">🌱 Новачок</div>
+            </div>
+
+
+            <div class="task-card" id="taskText">3 × 3 = ?</div>
+
+            <!-- Таймер при помилці -->
+            <div class="penalty-box" id="penaltyBox">
+                ⏳ Подумай ще: <span id="timerSec">20</span> сек
+            </div>
+
+            <!-- 5 варіантів відповіді -->
+            <div class="options-grid" id="optionsContainer"></div>
+
+            <!-- Кнопка поповнення сердечок під час гри -->
+        <button class="small-ad-btn ad-reward-btn" id="inGameAdBtn" onclick="watchAdForHearts()" style="display: none;">
+            ❤️ +5 сердечок (Реклама)
+        </button>
+        </div>
+    </div>
+
+    <!-- ЕКРАН 3: Закінчились сердечка -->
+    <div id="noHeartsScreen" class="screen">
+        <div class="gameover-card">
+            <div style="font-size: 48px; margin-bottom: 12px;">💔</div>
+            <h1>Сердечка закінчились!</h1>
+            <p class="subtitle" style="margin-top: 8px;">
+                Ти використав усі спроби. Подивись коротку рекламу, щоб отримати +5 сердечок і продовжити гру.
+            </p>
+        <button class="ad-btn ad-reward-btn" onclick="watchAdForHearts()">
+            🎬 Отримати +5 сердечок
+        </button>
+            <button class="menu-btn" style="margin-top: 16px; width: 100%; padding: 14px;" onclick="openMenu()">
+                Повернутися в меню
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+
+        const ADSGRAM_BLOCK_ID = "64793";
+        let AdController = null;
+        if (window.Adsgram) {
+            AdController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+        }
+
+        // ==========================================
+        // 🎵 ЗВУКОВИЙ РУШІЙ ТА ФОНОВА МЕЛОДІЯ
+        // ==========================================
+        let audioCtx = null;
+        let isMuted = localStorage.getItem('math_muted') === 'true';
+        let bgmInterval = null;
+        let bgmStep = 0;
+
+        // Ноти спокійної фонової мелодії (частоти в Гц)
+        const BGM_NOTES = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 392.00];
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            startBGM();
+        }
+
+        // Примусово вмикаємо звук при кожному кліку, якщо він заснув
+        document.addEventListener('click', () => {
+            if (!isMuted) initAudio();
+        });
+
+
+        function updateSoundIcon() {
+            const btn = document.getElementById('soundBtn');
+            if (btn) btn.innerText = isMuted ? '🔇' : '🔊';
+        }
+
+        function toggleSound() {
+            isMuted = !isMuted;
+            localStorage.setItem('math_muted', isMuted);
+            updateSoundIcon();
+            if (!isMuted) {
+                initAudio();
+                playSound('click');
+            }
+        }
+
+        function playTone(freq, type, duration, volume = 0.1) {
+            if (isMuted) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            if (type === 'click') {
+                playTone(600, 'sine', 0.08, 0.08);
+            } else if (type === 'correct') {
+                playTone(523.25, 'triangle', 0.15, 0.12); // До
+                setTimeout(() => playTone(659.25, 'triangle', 0.15, 0.12), 80); // Мі
+                setTimeout(() => playTone(783.99, 'triangle', 0.25, 0.14), 160); // Соль
+            } else if (type === 'wrong') {
+                playTone(220, 'sawtooth', 0.2, 0.1);
+                setTimeout(() => playTone(165, 'sawtooth', 0.35, 0.1), 150);
+            } else if (type === 'tick') {
+                playTone(850, 'sine', 0.04, 0.03);
+            } else if (type === 'reward') {
+                playTone(587.33, 'sine', 0.12, 0.12);
+                setTimeout(() => playTone(880, 'sine', 0.3, 0.15), 100);
+            }
+        }
+
+        function startBGM() {
+            if (bgmInterval) return;
+            bgmInterval = setInterval(() => {
+                if (isMuted || !audioCtx || audioCtx.state !== 'running') return;
+                // Не граємо фонову мелодію, якщо гра згорнута
+                if (document.hidden) return;
+
+                const freq = BGM_NOTES[bgmStep % BGM_NOTES.length];
+                playTone(freq, 'sine', 0.65, 0.025); // Дуже тихий м'який фон
+                bgmStep++;
+            }, 650);
+        }
+
+        // Автоматичний запуск аудіо при першому дотику до екрана
+        document.addEventListener('pointerdown', () => {
+            if (!isMuted) initAudio();
+        }, { once: true });
+
+        // ==========================================
+        // 🎮 ЛОГІКА ГРИ
+        // ==========================================
+        const LEVELS = {
+            easy:   { name: "Легкий (до 10)",      min: 2,   max: 10,   points: 10 },
+            medium: { name: "Середній (10–20)",    min: 10,  max: 20,   points: 25 },
+            hard:   { name: "Складний (до 100)",   min: 11,  max: 100,  points: 50 },
+            pro:    { name: "Профі (до 1000)",     min: 100, max: 1000, points: 100 }
+        };
+        const RANKS = [
+            { minScore: 0,      title: "🌱 Новачок" },
+            { minScore: 100,    title: "🥉 Початківець" },
+            { minScore: 1000,   title: "🥈 Середній клас" },
+            { minScore: 10000,  title: "🥇 Золота ліга" },
+            { minScore: 100000, title: "💎 Діамант" }
+        ];
+
+        function getRankInfo(score) {
+            let currentIdx = 0;
+            for (let i = 0; i < RANKS.length; i++) {
+                if (score >= RANKS[i].minScore) {
+                    currentIdx = i;
+                }
+            }
+            return {
+                current: RANKS[currentIdx],
+                next: RANKS[currentIdx + 1] || null
+            };
+        }
+
+
+        let savedHearts = localStorage.getItem('math_hearts');
+        let state = {
+            score: parseInt(localStorage.getItem('math_score')) || 0,
+            hearts: (savedHearts !== null && !isNaN(parseInt(savedHearts))) ? parseInt(savedHearts) : 5,
+            level: localStorage.getItem('math_level') || 'easy'
+        };
+
+        let currentAnswer = 0;
+        let isLocked = false;
+        let penaltyInterval = null;
+
+        function saveState() {
+            localStorage.setItem('math_score', state.score);
+            localStorage.setItem('math_hearts', state.hearts);
+            localStorage.setItem('math_level', state.level);
+            updateHeader();
+        }
+
+        function updateHeader() {
+            const hEl = document.getElementById('heartsDisplay');
+            const sEl = document.getElementById('scoreDisplay');
+            const adBtn = document.getElementById('inGameAdBtn');
+            if (hEl) hEl.innerText = state.hearts;
+            if (sEl) sEl.innerText = state.score;
+            if (adBtn) adBtn.style.display = state.hearts < 5 ? 'inline-block' : 'none';
+            updateSoundIcon();
+            updateRankUI();
+        }
+
+        function updateRankUI() {
+            const { current, next } = getRankInfo(state.score);
+
+            const menuRank = document.getElementById('menuRankName');
+            const menuNext = document.getElementById('menuRankNext');
+            const fill = document.getElementById('rankProgressFill');
+            const gameRank = document.getElementById('gameRankBadge');
+
+            if (menuRank) menuRank.innerText = current.title;
+            if (gameRank) gameRank.innerText = current.title;
+
+            if (next) {
+                const range = next.minScore - current.minScore;
+                const progress = Math.min(100, Math.max(0, ((state.score - current.minScore) / range) * 100));
+                if (menuNext) menuNext.innerText = `До «${next.title.replace(/^[^\s]+\s/, '')}»: ${next.minScore} ⭐`;
+                if (fill) fill.style.width = `${progress}%`;
+            } else {
+                if (menuNext) menuNext.innerText = "Максимальна ліга!";
+                if (fill) fill.style.width = "100%";
+            }
+        }
+
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            const target = document.getElementById(screenId);
+            if (target) target.classList.add('active');
+        }
+
+        function openMenu() {
+            playSound('click');
+            clearPenalty();
+            showScreen('menuScreen');
+        }
+
+        function selectLevel(levelKey) {
+            playSound('click');
+            if (!LEVELS[levelKey]) levelKey = 'easy';
+            if (state.hearts <= 0) {
+                showScreen('noHeartsScreen');
+                return;
+            }
+            state.level = levelKey;
+            saveState();
+
+            const badge = document.getElementById('currentLevelBadge');
+            if (badge) badge.innerText = `Рівень: ${LEVELS[levelKey].name}`;
+
+            showScreen('gameScreen');
+            generateTask();
+        }
+
+        function generateTask() {
+            clearPenalty();
+            const cfg = LEVELS[state.level] || LEVELS.easy;
+            const a = Math.floor(Math.random() * (cfg.max - cfg.min + 1)) + cfg.min;
+            const b = Math.floor(Math.random() * (cfg.max - cfg.min + 1)) + cfg.min;
+            currentAnswer = a * b;
+
+            const taskEl = document.getElementById('taskText');
+            if (taskEl) taskEl.innerText = `${a} × ${b} = ?`;
+
+            const optionsSet = new Set([currentAnswer]);
+            let safetyCounter = 0;
+
+            while (optionsSet.size < 5 && safetyCounter < 200) {
+                safetyCounter++;
+                const spread = Math.max(6, Math.floor(currentAnswer * 0.2));
+                const offset = Math.floor(Math.random() * (spread * 2 + 1)) - spread;
+                const fake = currentAnswer + offset;
+                if (fake > 0 && fake !== currentAnswer) {
+                    optionsSet.add(fake);
+                }
+            }
+
+            let extra = 1;
+            while (optionsSet.size < 5) {
+                optionsSet.add(currentAnswer + extra);
+                extra++;
+            }
+
+            const options = Array.from(optionsSet).sort(() => Math.random() - 0.5);
+
+            const container = document.getElementById('optionsContainer');
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            options.forEach(num => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.type = 'button';
+                btn.innerText = num;
+                btn.onclick = () => checkAnswer(num, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, btnElement) {
+            if (isLocked) return;
+
+            if (selected === currentAnswer) {
+                playSound('correct');
+                btnElement.classList.add('correct');
+                if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+
+                const oldRank = getRankInfo(state.score).current.title;
+                state.score += (LEVELS[state.level]?.points || 10);
+                const newRank = getRankInfo(state.score).current.title;
+
+                saveState();
+
+                if (oldRank !== newRank) {
+                    setTimeout(() => {
+                        playSound('reward');
+                        alert(`🏆 Вітаємо! Нова нагорода:\n${newRank}`);
+                    }, 200);
+                }
+
+                isLocked = true;
+                setTimeout(() => {
+                    isLocked = false;
+                    generateTask();
+                }, 450);
+            } else {
+                playSound('wrong');
+                btnElement.classList.add('wrong');
+                btnElement.disabled = true;
+                if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+
+                state.hearts = Math.max(0, state.hearts - 1);
+                saveState();
+
+                if (state.hearts === 0) {
+                    setTimeout(() => showScreen('noHeartsScreen'), 500);
+                    return;
+                }
+
+                startPenaltyTimer();
+            }
+        }
+
+
+        function startPenaltyTimer() {
+            isLocked = true;
+            let timeLeft = 20;
+
+            const penaltyBox = document.getElementById('penaltyBox');
+            const timerSec = document.getElementById('timerSec');
+            const buttons = document.querySelectorAll('.option-btn');
+
+            buttons.forEach(b => b.disabled = true);
+            if (timerSec) timerSec.innerText = timeLeft;
+            if (penaltyBox) penaltyBox.classList.add('visible');
+
+            clearInterval(penaltyInterval);
+            penaltyInterval = setInterval(() => {
+                timeLeft--;
+                if (timerSec) timerSec.innerText = timeLeft;
+
+                if (timeLeft > 0) {
+                    playSound('tick');
+                }
+
+                if (timeLeft <= 0) {
+                    clearPenalty();
+                    buttons.forEach(b => {
+                        if (!b.classList.contains('wrong')) {
+                            b.disabled = false;
+                        }
+                    });
+                }
+            }, 1000);
+        }
+
+        function clearPenalty() {
+            isLocked = false;
+            clearInterval(penaltyInterval);
+            const penaltyBox = document.getElementById('penaltyBox');
+            if (penaltyBox) penaltyBox.classList.remove('visible');
+        }
+
+        const AD_COOLDOWN_MS = 5 * 60 * 1000; // 5 хвилин
+
+        function getAdCooldownRemaining() {
+            const nextAdTime = parseInt(localStorage.getItem('math_ad_next_time')) || 0;
+            return Math.max(0, nextAdTime - Date.now());
+        }
+
+        function updateAdButtonsUI() {
+            const remaining = getAdCooldownRemaining();
+            const adButtons = document.querySelectorAll('.ad-reward-btn');
+
+            if (remaining > 0) {
+                const totalSec = Math.ceil(remaining / 1000);
+                const mins = Math.floor(totalSec / 60);
+                const secs = String(totalSec % 60).padStart(2, '0');
+
+                adButtons.forEach(btn => {
+                    btn.disabled = true;
+                    btn.innerText = `⏳ Реклама через ${mins}:${secs}`;
+                });
+            } else {
+                adButtons.forEach(btn => {
+                    btn.disabled = false;
+                    if (btn.id === 'inGameAdBtn') {
+                        btn.innerText = '❤️ +5 сердечок (Реклама)';
+                    } else {
+                        btn.innerText = '🎬 +5 сердечок за рекламу';
+                    }
+                });
+            }
+        }
+
+        setInterval(updateAdButtonsUI, 1000);
+
+        function watchAdForHearts() {
+            if (getAdCooldownRemaining() > 0) return;
+
+            playSound('click');
+            if (AdController) {
+                AdController.show().then(() => {
+                    grantHearts();
+                }).catch(() => {
+                    alert("Реклама зараз недоступна або не була доглянута до кінця.");
+                });
+            } else {
+                grantHearts();
+            }
+        }
+
+        function grantHearts() {
+            localStorage.setItem('math_ad_next_time', Date.now() + AD_COOLDOWN_MS);
+            updateAdButtonsUI();
+
+            playSound('reward');
+            state.hearts += 5;
+            saveState();
+            if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            alert("🎉 Нараховано +5 сердечок!");
+
+            const noHeartsEl = document.getElementById('noHeartsScreen');
+            if (noHeartsEl && noHeartsEl.classList.contains('active')) {
+                selectLevel(state.level);
+            }
+        }
+
+        updateHeader();
+        updateAdButtonsUI();
+    </script>
+</body>
+</html>
